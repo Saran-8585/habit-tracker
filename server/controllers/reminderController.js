@@ -3,21 +3,27 @@ const Reminder = require('../models/Reminder');
 
 exports.getReminders = async (req, res) => {
   try {
-    const habits = await Habit.find({ user_id: req.user._id }).select('_id name icon');
+    const habits = await Habit.find({ user_id: req.user._id });
     const habitIds = habits.map(h => h._id);
 
-    const reminders = await Reminder.find({ habit_id: { $in: habitIds } }).populate('habit_id', 'name icon');
+    const reminders = await Reminder.find({ habit_id: { $in: habitIds } });
 
-    const result = reminders.map(r => ({
-      _id: r._id,
-      habit_id: r.habit_id?._id,
-      habit_name: r.habit_id?.name || 'Unknown',
-      habit_icon: r.habit_id?.icon || 'Bell',
-      reminder_time: r.reminder_time,
-      is_active: r.is_active,
-      days_active: r.days_active,
-      created_at: r.created_at,
-    }));
+    const habitMap = {};
+    habits.forEach(h => { habitMap[h._id] = h; });
+
+    const result = reminders.map(r => {
+      const h = habitMap[r.habit_id];
+      return {
+        _id: r._id,
+        habit_id: r.habit_id,
+        habit_name: h ? h.name : 'Unknown',
+        habit_icon: h ? h.icon : 'Bell',
+        reminder_time: r.reminder_time,
+        is_active: !!r.is_active,
+        days_active: r.days_active,
+        created_at: r.created_at,
+      };
+    });
 
     res.json(result);
   } catch (error) {
@@ -53,10 +59,13 @@ exports.toggleReminder = async (req, res) => {
     const reminder = await Reminder.findOne({ habit_id: req.params.habitId });
     if (!reminder) return res.status(404).json({ error: 'Reminder not found' });
 
-    reminder.is_active = !reminder.is_active;
-    await reminder.save();
+    const updated = await Reminder.findOneAndUpdate(
+      { habit_id: req.params.habitId },
+      { is_active: !reminder.is_active },
+      { new: true }
+    );
 
-    res.json(reminder);
+    res.json(updated);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

@@ -1,6 +1,6 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { connectDB, saveDatabase } = require('../config/db');
 const User = require('../models/User');
 const Habit = require('../models/Habit');
 const HabitLog = require('../models/HabitLog');
@@ -24,7 +24,6 @@ function getDayName(dateStr) {
 }
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const habitIcons = ['Droplet', 'Dumbbell', 'Book', 'Brain', 'Moon', 'Apple', 'Pen', 'Footprints', 'Code', 'Music', 'Brush', 'Bike', 'Activity', 'Heart', 'Sun', 'Star', 'Smile', 'Trophy', 'Clock', 'Cat', 'Coffee', 'Leaf', 'Backpack', 'Compass'];
 const colors = ['#0d9488', '#f97316', '#8b5cf6', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
 
 function isScheduled(habit, dateStr) {
@@ -125,17 +124,19 @@ function calculateStreaks(habit, completedDates) {
 
 async function seed() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('Connected to MongoDB');
+    await connectDB();
+    console.log('Connected to SQLite');
 
-    await Promise.all([
-      User.deleteMany({}),
-      Habit.deleteMany({}),
-      HabitLog.deleteMany({}),
-      Streak.deleteMany({}),
-      Reminder.deleteMany({}),
-    ]);
-    console.log('Cleared all collections');
+    const allModels = [User, Habit, HabitLog, Streak, Reminder];
+    console.log('Database ready');
+
+    // Clear existing data (order matters for foreign keys)
+    HabitLog.deleteMany({});
+    Streak.deleteMany({});
+    Reminder.deleteMany({});
+    Habit.deleteMany({});
+    User.deleteMany();
+    console.log('Cleared existing data');
 
     const salt = await bcrypt.genSalt(10);
     const hashedPw = await bcrypt.hash('habit123', salt);
@@ -262,6 +263,8 @@ async function seed() {
           is_current: i === streaks.length - 1,
         });
       }
+
+      if (allHabits.indexOf({ habit, baseRate }) % 5 === 0) saveDatabase();
     }
 
     console.log('Created habit logs and streaks');
@@ -286,7 +289,8 @@ async function seed() {
 
     for (const rc of reminderConfigs) {
       const user = rc.userEmail === 'alex@habits.com' ? user1 : user2;
-      const habit = await Habit.findOne({ user_id: user._id, name: rc.habitName });
+      const habits = await Habit.find({ user_id: user._id });
+      const habit = habits.find(h => h.name === rc.habitName);
       if (habit) {
         await Reminder.create({
           habit_id: habit._id,
@@ -299,14 +303,12 @@ async function seed() {
 
     console.log('Created reminders');
 
+    saveDatabase();
+
     console.log('\n=== SEED COMPLETE ===');
     console.log('Users:');
     console.log('  alex@habits.com / habit123');
     console.log('  priya@habits.com / habit123');
-    console.log(`Total habits: ${await Habit.countDocuments()}`);
-    console.log(`Total logs: ${await HabitLog.countDocuments()}`);
-    console.log(`Total streaks: ${await Streak.countDocuments()}`);
-    console.log(`Total reminders: ${await Reminder.countDocuments()}`);
 
     process.exit(0);
   } catch (error) {

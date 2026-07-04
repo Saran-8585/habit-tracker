@@ -42,7 +42,7 @@ exports.getHabits = async (req, res) => {
     if (category) filter.category = category;
     if (frequency) filter.frequency_type = frequency;
 
-    const habits = await Habit.find(filter).sort({ created_at: -1 });
+    const habits = await Habit.find(filter);
 
     const result = await Promise.all(habits.map(async (habit) => {
       const currentStreak = await Streak.findOne({ habit_id: habit._id, is_current: true });
@@ -51,7 +51,7 @@ exports.getHabits = async (req, res) => {
       const totalLogs = await HabitLog.countDocuments({ habit_id: habit._id, is_completed: true });
 
       return {
-        ...habit.toObject(),
+        ...habit,
         current_streak: currentStreak ? currentStreak.length : 0,
         completed_today: !!todayLog,
         total_completions: totalLogs,
@@ -77,9 +77,9 @@ exports.getTodayHabits = async (req, res) => {
           const todayLog = await HabitLog.findOne({ habit_id: habit._id, log_date: todayStr });
 
           return {
-            ...habit.toObject(),
+            ...habit,
             current_streak: currentStreak ? currentStreak.length : 0,
-            completed_today: todayLog ? todayLog.is_completed : false,
+            completed_today: todayLog ? !!todayLog.is_completed : false,
             today_log_id: todayLog ? todayLog._id : null,
             progress_value: todayLog ? todayLog.progress_value : null,
             note: todayLog ? todayLog.note : '',
@@ -99,7 +99,7 @@ exports.getHabit = async (req, res) => {
     if (!habit) return res.status(404).json({ error: 'Habit not found' });
 
     const currentStreak = await Streak.findOne({ habit_id: habit._id, is_current: true });
-    const longestStreak = await Streak.findOne({ habit_id: habit._id }).sort({ length: -1 });
+    const longestStreak = await Streak.findOne({ habit_id: habit._id }, { length: -1 });
     const totalLogs = await HabitLog.countDocuments({ habit_id: habit._id, is_completed: true });
 
     const thirtyDaysAgo = addDays(formatDate(new Date()), -30);
@@ -113,12 +113,12 @@ exports.getHabit = async (req, res) => {
     const todayLog = await HabitLog.findOne({ habit_id: habit._id, log_date: todayStr });
 
     res.json({
-      ...habit.toObject(),
+      ...habit,
       current_streak: currentStreak ? currentStreak.length : 0,
       longest_streak: longestStreak ? longestStreak.length : 0,
       total_completions: totalLogs,
       completion_rate_30: recentLogs,
-      completed_today: todayLog ? todayLog.is_completed : false,
+      completed_today: todayLog ? !!todayLog.is_completed : false,
       today_log_id: todayLog ? todayLog._id : null,
     });
   } catch (error) {
@@ -156,23 +156,22 @@ exports.updateHabit = async (req, res) => {
     const habit = await Habit.findOne({ _id: req.params.id, user_id: req.user._id });
     if (!habit) return res.status(404).json({ error: 'Habit not found' });
 
-    Object.assign(habit, req.body);
-    await habit.save();
+    const updated = await Habit.update(habit._id, req.body);
 
-    if (habit.reminder_enabled) {
+    if (req.body.reminder_enabled) {
       await Reminder.findOneAndUpdate(
         { habit_id: habit._id },
         {
-          reminder_time: habit.reminder_time,
-          days_active: habit.frequency_type === 'specific_days' ? habit.frequency_days : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          reminder_time: updated.reminder_time,
+          days_active: updated.frequency_type === 'specific_days' ? updated.frequency_days : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
         },
         { upsert: true }
       );
-    } else {
+    } else if (req.body.reminder_enabled === false) {
       await Reminder.deleteMany({ habit_id: habit._id });
     }
 
-    res.json(habit);
+    res.json(updated);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -217,7 +216,7 @@ exports.deleteHabit = async (req, res) => {
       Reminder.deleteMany({ habit_id: habit._id }),
     ]);
 
-    await habit.deleteOne();
+    await Habit.deleteOne({ _id: habit._id });
 
     res.json({ message: 'Habit deleted' });
   } catch (error) {

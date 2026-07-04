@@ -1,6 +1,5 @@
 const HabitLog = require('../models/HabitLog');
 const Habit = require('../models/Habit');
-const Streak = require('../models/Streak');
 const { recalculateStreak } = require('../utils/streakLogic');
 
 function formatDate(date) {
@@ -22,10 +21,11 @@ exports.upsertLog = async (req, res) => {
 
     let log;
     if (existing) {
-      existing.is_completed = is_completed !== undefined ? is_completed : !existing.is_completed;
-      if (progress_value !== undefined) existing.progress_value = progress_value;
-      if (note !== undefined) existing.note = note;
-      log = await existing.save();
+      log = await HabitLog.update(existing._id, {
+        is_completed: is_completed !== undefined ? is_completed : !existing.is_completed,
+        progress_value: progress_value !== undefined ? progress_value : existing.progress_value,
+        note: note !== undefined ? note : existing.note,
+      });
     } else {
       log = await HabitLog.create({
         habit_id,
@@ -56,7 +56,7 @@ exports.getHabitLogs = async (req, res) => {
     const habit = await Habit.findOne({ _id: req.params.habitId, user_id: req.user._id });
     if (!habit) return res.status(404).json({ error: 'Habit not found' });
 
-    const logs = await HabitLog.find({ habit_id: req.params.habitId }).sort({ log_date: -1 });
+    const logs = await HabitLog.find({ habit_id: req.params.habitId }, { log_date: -1 });
     res.json(logs);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -77,7 +77,7 @@ exports.getLogRange = async (req, res) => {
       if (to) filter.log_date.$lte = to;
     }
 
-    const logs = await HabitLog.find(filter).sort({ log_date: 1 });
+    const logs = await HabitLog.find(filter, { log_date: 1 });
     res.json(logs);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -92,10 +92,9 @@ exports.updateNote = async (req, res) => {
     const habit = await Habit.findOne({ _id: log.habit_id, user_id: req.user._id });
     if (!habit) return res.status(404).json({ error: 'Not authorized' });
 
-    log.note = req.body.note || '';
-    await log.save();
+    const updated = await HabitLog.update(log._id, { note: req.body.note || '' });
 
-    res.json(log);
+    res.json(updated);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

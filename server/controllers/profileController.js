@@ -9,23 +9,24 @@ exports.updateProfile = async (req, res) => {
   try {
     const { name, email, week_starts_on, theme_preference, default_reminder_time } = req.body;
 
-    if (name) req.user.name = name;
-    if (email) req.user.email = email.toLowerCase();
-    if (week_starts_on) req.user.week_starts_on = week_starts_on;
-    if (theme_preference) req.user.theme_preference = theme_preference;
-    if (default_reminder_time) req.user.default_reminder_time = default_reminder_time;
+    const fields = {};
+    if (name) fields.name = name;
+    if (email) fields.email = email.toLowerCase();
+    if (week_starts_on) fields.week_starts_on = week_starts_on;
+    if (theme_preference) fields.theme_preference = theme_preference;
+    if (default_reminder_time) fields.default_reminder_time = default_reminder_time;
 
-    await req.user.save();
+    const user = await User.update(req.user._id, fields);
 
     res.json({
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      has_onboarded: req.user.has_onboarded,
-      week_starts_on: req.user.week_starts_on,
-      theme_preference: req.user.theme_preference,
-      default_reminder_time: req.user.default_reminder_time,
-      created_at: req.user.created_at,
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      has_onboarded: !!user.has_onboarded,
+      week_starts_on: user.week_starts_on,
+      theme_preference: user.theme_preference,
+      default_reminder_time: user.default_reminder_time,
+      created_at: user.created_at,
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -40,14 +41,15 @@ exports.updatePassword = async (req, res) => {
       return res.status(400).json({ error: 'Current and new password required' });
     }
 
-    const isMatch = await bcrypt.compare(current_password, req.user.password);
+    const user = await User.findById(req.user._id);
+    const isMatch = await bcrypt.compare(current_password, user.password);
     if (!isMatch) {
       return res.status(400).json({ error: 'Current password is incorrect' });
     }
 
     const salt = await bcrypt.genSalt(10);
-    req.user.password = await bcrypt.hash(new_password, salt);
-    await req.user.save();
+    const hashed = await bcrypt.hash(new_password, salt);
+    await User.updatePassword(req.user._id, hashed);
 
     res.json({ message: 'Password updated' });
   } catch (error) {
@@ -57,12 +59,12 @@ exports.updatePassword = async (req, res) => {
 
 exports.exportData = async (req, res) => {
   try {
-    const habits = await Habit.find({ user_id: req.user._id }).lean();
+    const habits = await Habit.find({ user_id: req.user._id });
     const habitIds = habits.map(h => h._id);
 
-    const logs = await HabitLog.find({ habit_id: { $in: habitIds } }).lean();
-    const streaks = await Streak.find({ habit_id: { $in: habitIds } }).lean();
-    const reminders = await Reminder.find({ habit_id: { $in: habitIds } }).lean();
+    const logs = await HabitLog.find({ habit_id: { $in: habitIds } });
+    const streaks = await Streak.find({ habit_id: { $in: habitIds } });
+    const reminders = await Reminder.find({ habit_id: { $in: habitIds } });
 
     const exportData = {
       exported_at: new Date().toISOString(),
@@ -87,7 +89,8 @@ exports.exportData = async (req, res) => {
 
 exports.clearData = async (req, res) => {
   try {
-    const habitIds = (await Habit.find({ user_id: req.user._id }).select('_id')).map(h => h._id);
+    const habits = await Habit.find({ user_id: req.user._id });
+    const habitIds = habits.map(h => h._id);
 
     await Promise.all([
       Habit.deleteMany({ user_id: req.user._id }),

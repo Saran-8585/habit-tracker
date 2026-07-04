@@ -64,17 +64,19 @@ export function LoginPage() {
         <Card className="border-primary/20 bg-primary/5 dark:bg-primary/10">
           <CardContent className="p-4">
             <p className="text-xs font-medium text-primary mb-2">Demo Credentials</p>
-            <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-400">
-              <div className="p-2 rounded bg-white/50 dark:bg-gray-800/50">
-                <p className="font-medium">Alex</p>
-                <p>alex@habits.com</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setEmail('alex@habits.com'); setPassword('habit123'); }}
+                className="p-2 rounded text-xs text-left bg-white/50 dark:bg-gray-800/50 hover:bg-primary/10 dark:hover:bg-primary/20 transition-colors cursor-pointer">
+                <p className="font-medium text-gray-800 dark:text-gray-200">Alex</p>
+                <p className="text-gray-500 dark:text-gray-400">alex@habits.com</p>
                 <p className="text-primary font-mono">habit123</p>
-              </div>
-              <div className="p-2 rounded bg-white/50 dark:bg-gray-800/50">
-                <p className="font-medium">Priya</p>
-                <p>priya@habits.com</p>
+              </button>
+              <button type="button" onClick={() => { setEmail('priya@habits.com'); setPassword('habit123'); }}
+                className="p-2 rounded text-xs text-left bg-white/50 dark:bg-gray-800/50 hover:bg-primary/10 dark:hover:bg-primary/20 transition-colors cursor-pointer">
+                <p className="font-medium text-gray-800 dark:text-gray-200">Priya</p>
+                <p className="text-gray-500 dark:text-gray-400">priya@habits.com</p>
                 <p className="text-primary font-mono">habit123</p>
-              </div>
+              </button>
             </div>
           </CardContent>
         </Card>

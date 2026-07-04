@@ -36,7 +36,7 @@ exports.register = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        has_onboarded: user.has_onboarded,
+        has_onboarded: !!user.has_onboarded,
         theme_preference: user.theme_preference,
         week_starts_on: user.week_starts_on,
         created_at: user.created_at,
@@ -73,7 +73,7 @@ exports.login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        has_onboarded: user.has_onboarded,
+        has_onboarded: !!user.has_onboarded,
         theme_preference: user.theme_preference,
         week_starts_on: user.week_starts_on,
         created_at: user.created_at,
@@ -90,7 +90,7 @@ exports.me = async (req, res) => {
       id: req.user._id,
       name: req.user.name,
       email: req.user.email,
-      has_onboarded: req.user.has_onboarded,
+      has_onboarded: !!req.user.has_onboarded,
       theme_preference: req.user.theme_preference,
       week_starts_on: req.user.week_starts_on,
       default_reminder_time: req.user.default_reminder_time,
@@ -101,8 +101,7 @@ exports.me = async (req, res) => {
 
 exports.onboardingComplete = async (req, res) => {
   try {
-    req.user.has_onboarded = true;
-    await req.user.save();
+    await User.update(req.user._id, { has_onboarded: 1 });
     res.json({ message: 'Onboarding complete' });
   } catch (error) {
     res.status(500).json({ error: error.message });

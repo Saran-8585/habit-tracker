@@ -18,8 +18,10 @@ const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 exports.getSummary = async (req, res) => {
   try {
     const activeHabits = await Habit.countDocuments({ user_id: req.user._id, is_archived: false });
+    const habitIds = (await Habit.find({ user_id: req.user._id })).map(h => h._id);
+
     const totalCompletions = await HabitLog.countDocuments({
-      habit_id: { $in: (await Habit.find({ user_id: req.user._id }).select('_id')).map(h => h._id) },
+      habit_id: { $in: habitIds },
       is_completed: true,
     });
 
@@ -29,14 +31,14 @@ exports.getSummary = async (req, res) => {
     const recentLogs = await HabitLog.find({
       log_date: { $gte: thirtyDaysAgo, $lte: today },
       is_completed: true,
-    }).populate('habit_id');
+    });
 
     const scheduledDays = activeHabits * 30;
     const recentCompleted = recentLogs.length;
     const completionRate = scheduledDays > 0 ? Math.round((recentCompleted / scheduledDays) * 100) : 0;
 
     const activeStreaks = await Streak.countDocuments({
-      habit_id: { $in: (await Habit.find({ user_id: req.user._id, is_archived: false }).select('_id')).map(h => h._id) },
+      habit_id: { $in: habitIds },
       is_current: true,
     });
 
@@ -54,7 +56,7 @@ exports.getSummary = async (req, res) => {
 exports.getTrend = async (req, res) => {
   try {
     const period = parseInt(req.query.period) || 30;
-    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false }).select('_id')).map(h => h._id);
+    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false })).map(h => h._id);
 
     const fromDate = addDays(formatDate(new Date()), -period);
     const today = formatDate(new Date());
@@ -111,7 +113,7 @@ exports.getByCategory = async (req, res) => {
 
 exports.getByDayOfWeek = async (req, res) => {
   try {
-    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false }).select('_id')).map(h => h._id);
+    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false })).map(h => h._id);
 
     const logs = await HabitLog.find({
       habit_id: { $in: habitIds },
@@ -150,7 +152,7 @@ exports.getByDayOfWeek = async (req, res) => {
 
 exports.getHeatmap = async (req, res) => {
   try {
-    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false }).select('_id')).map(h => h._id);
+    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false })).map(h => h._id);
 
     const today = new Date();
     const oneYearAgo = new Date(today);
@@ -260,7 +262,7 @@ exports.getMonthlySummary = async (req, res) => {
     const monthStart = formatDate(new Date(now.getFullYear(), now.getMonth(), 1));
     const today = formatDate(now);
 
-    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false }).select('_id')).map(h => h._id);
+    const habitIds = (await Habit.find({ user_id: req.user._id, is_archived: false })).map(h => h._id);
 
     const monthLogs = await HabitLog.find({
       habit_id: { $in: habitIds },
@@ -269,14 +271,18 @@ exports.getMonthlySummary = async (req, res) => {
     });
 
     const totalCompletions = monthLogs.length;
-    const habitsCompleted = new Set(monthLogs.map(l => l.habit_id.toString())).size;
+    const habitsCompleted = new Set(monthLogs.map(l => l.habit_id)).size;
     const activeHabits = habitIds.length;
 
     const avgRate = activeHabits > 0 ? Math.round((totalCompletions / (activeHabits * now.getDate())) * 100) : 0;
 
-    const bestStreak = await Streak.findOne({ habit_id: { $in: habitIds }, is_current: true })
-      .sort({ length: -1 })
-      .populate('habit_id', 'name');
+    const bestStreak = await Streak.findOne({ habit_id: { $in: habitIds }, is_current: true }, { length: -1 });
+
+    let bestHabitName = '';
+    if (bestStreak) {
+      const h = await Habit.findById(bestStreak.habit_id);
+      bestHabitName = h ? h.name : 'a habit';
+    }
 
     const monthName = now.toLocaleString('default', { month: 'long', year: 'numeric' });
 
@@ -286,7 +292,7 @@ exports.getMonthlySummary = async (req, res) => {
     } else {
       let streakText = '';
       if (bestStreak && bestStreak.length >= 3) {
-        streakText = ` Your longest streak was ${bestStreak.habit_id?.name || 'a habit'} at ${bestStreak.length} days!`;
+        streakText = ` Your longest streak was ${bestHabitName} at ${bestStreak.length} days!`;
       } else {
         streakText = ' Keep building those streaks!';
       }

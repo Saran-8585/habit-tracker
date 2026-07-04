@@ -3,7 +3,6 @@ const Habit = require('../models/Habit');
 const Streak = require('../models/Streak');
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const dayNamesFull = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function parseDate(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -23,10 +22,6 @@ function addDays(dateStr, days) {
 function getDayName(dateStr) {
   const d = parseDate(dateStr);
   return dayNames[d.getDay()];
-}
-
-function isSameOrBefore(a, b) {
-  return a <= b;
 }
 
 function isConsecutiveScheduled(habit, prevDate, currDate) {
@@ -61,7 +56,6 @@ function isConsecutiveScheduled(habit, prevDate, currDate) {
     }
 
     case 'times_per_week': {
-      const count = habit.frequency_count || 1;
       const prevWeek = getISOWeek(prevDate);
       const currWeek = getISOWeek(currDate);
 
@@ -103,7 +97,7 @@ async function recalculateStreak(habitId) {
   const habit = await Habit.findById(habitId);
   if (!habit) return null;
 
-  const logs = await HabitLog.find({ habit_id: habitId, is_completed: true }).sort({ log_date: 1 });
+  const logs = await HabitLog.find({ habit_id: habitId, is_completed: true }, { log_date: 1 });
 
   await Streak.deleteMany({ habit_id: habitId });
 

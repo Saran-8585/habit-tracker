@@ -182,8 +182,8 @@ export function AnalyticsPage() {
               </div>
               <div className="flex gap-0.5">
                 <div className="w-8 flex flex-col gap-0.5 mr-0.5">
-                  {['Mon', '', 'Wed', '', 'Fri', ''].map(d => (
-                    <div key={d} className="h-3 text-[9px] text-gray-400 leading-3">{d}</div>
+                  {['Mon', '', 'Wed', '', 'Fri', ''].map((d, i) => (
+                    <div key={i} className="h-3 text-[9px] text-gray-400 leading-3">{d}</div>
                   ))}
                 </div>
                 {weeks.map((week, wi) => (

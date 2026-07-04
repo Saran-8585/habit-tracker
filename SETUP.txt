@@ -1,6 +1,6 @@
-================================================================
+============================================================
  HABIT TRACKER — COMPLETE SETUP GUIDE
-================================================================
+============================================================
 
 A full-stack habit tracking application with reminders,
 analytics, dark mode, and more.
@@ -8,70 +8,52 @@ analytics, dark mode, and more.
 PREREQUISITES:
   - Node.js v18 or higher (node --version)
   - npm v9 or higher (npm --version)
-  - Docker & Docker Compose (docker --version, docker compose version)
 
 TECH STACK:
   Frontend : React 19 + Vite + Tailwind CSS v4 + Recharts
-  Backend  : Node.js + Express + Mongoose
-  Database : MongoDB 7 (via Docker)
+  Backend  : Node.js + Express + SQLite (sql.js)
   Auth     : JWT (bcryptjs + jsonwebtoken)
 
-================================================================
+============================================================
  STEP 1: INSTALL DEPENDENCIES
-================================================================
+============================================================
 
   cd habit-tracker
   npm install
   cd server && npm install && cd ..
   cd client && npm install && cd ..
 
-================================================================
- STEP 2: START MONGODB (Docker)
-================================================================
-
-  docker compose up -d
-
-  Verify it's running:
-  docker ps
-  → You should see "habit-tracker-mongo" container
-
-  To stop MongoDB later:
-  docker compose down
-
-  To reset all data (fresh start):
-  docker compose down -v
-
-================================================================
- STEP 3: CONFIGURE ENVIRONMENT
-================================================================
+============================================================
+ STEP 2: CONFIGURE ENVIRONMENT
+============================================================
 
   Server environment variables are in: server/.env
   Default values (already set, works out of the box):
 
     PORT=5000
-    MONGODB_URI=mongodb://localhost:27019/habit_tracker
+    DATABASE_PATH=./data/habit_tracker.db
     JWT_SECRET=habit-tracker-secret-key-change-in-production
 
   Change JWT_SECRET in production!
 
-================================================================
- STEP 4: SEED THE DATABASE
-================================================================
+============================================================
+ STEP 3: SEED THE DATABASE
+============================================================
 
   npm run seed
 
   This creates:
   - 2 demo users with realistic habit data
   - 12 habits across both users
-  - 200+ days of historical completion logs
+  - 90 days of historical completion logs
   - Calculated streaks with varied lengths
   - 15 configured reminders
 
   You can re-run this anytime to reset demo data.
 
-================================================================
- STEP 5: START THE APPLICATION
-================================================================
+============================================================
+ STEP 4: START THE APPLICATION
+============================================================
 
   npm run dev
 
@@ -79,9 +61,9 @@ TECH STACK:
   - Backend API:  http://localhost:5000
   - Frontend UI:  http://localhost:5173
 
-================================================================
- STEP 6: LOGIN
-================================================================
+============================================================
+ STEP 5: LOGIN
+============================================================
 
   Open http://localhost:5173 in your browser.
 
@@ -95,29 +77,28 @@ TECH STACK:
   Alex has: Daily habits (Water, Exercise, Read, Meditate, Sleep, No Sugar)
   Priya has: Journal, Steps, Coding, Stretch, Guitar, Gratitude
 
-================================================================
+============================================================
  AVAILABLE SCRIPTS
-================================================================
+============================================================
 
   npm run dev       — Start server + client simultaneously
   npm run server    — Start backend only (port 5000)
   npm run client    — Start frontend only (port 5173)
   npm run seed      — Seed/reset database with demo data
 
-================================================================
+============================================================
  PROJECT STRUCTURE
-================================================================
+============================================================
 
   habit-tracker/
-  ├── docker-compose.yml     # MongoDB container
   ├── SETUP.txt              # This file
   ├── README.md
   ├── package.json           # Root scripts (concurrently)
   ├── server/
   │   ├── .env               # Environment variables
   │   ├── index.js           # Express entry point
-  │   ├── config/db.js       # Mongoose connection
-  │   ├── models/            # Mongoose schemas
+  │   ├── config/db.js       # SQLite connection + helpers
+  │   ├── models/            # SQL query modules
   │   ├── controllers/       # Route handlers
   │   ├── routes/            # Express routes
   │   ├── middleware/        # Auth middleware
@@ -137,9 +118,9 @@ TECH STACK:
   │   ├── vite.config.js
   │   └── package.json
 
-================================================================
+============================================================
  FEATURES
-================================================================
+============================================================
 
   ✓ Authentication (register, login, JWT)
   ✓ Onboarding wizard (first-time setup)
@@ -162,13 +143,9 @@ TECH STACK:
   ✓ Empty states and loading skeletons
   ✓ Seed data with realistic patterns
 
-================================================================
+============================================================
  TROUBLESHOOTING
-================================================================
-
-  "MongoDB connection refused":
-    → Ensure Docker is running: docker compose up -d
-    → Check port: lsof -i :27017
+============================================================
 
   "Module not found" errors:
     → Run: cd server && npm install && cd ../client && npm install
@@ -183,9 +160,4 @@ TECH STACK:
   Port 5173 in use:
     → Vite will auto-suggest next available port
 
-  Seed fails:
-    → Ensure MongoDB is running first
-    → Run: docker compose down -v && docker compose up -d
-    → Then: npm run seed
-
-================================================================
+============================================================
